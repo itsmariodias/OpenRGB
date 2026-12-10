@@ -13,7 +13,29 @@
 
 i2c_smbus_nvapi::i2c_smbus_nvapi(NV_PHYSICAL_GPU_HANDLE handle)
 {
-    this->handle = handle;
+    this->handle        = handle;
+    this->is_ddc_port   = 0;
+    this->display_mask  = 0;
+    this->speed         = NV_I2C_SPEED::NVAPI_I2C_SPEED_DEFAULT;
+}
+
+/*---------------------------------------------------------*\
+| Alternate access mode for controllers that the vendor     |
+| software addresses with the DDC flag and a display mask   |
+| set (e.g. ZOTAC FireStorm on RTX 40 SUPER cards). Still   |
+| uses GPU port 1.                                          |
+\*---------------------------------------------------------*/
+i2c_smbus_nvapi::i2c_smbus_nvapi(NV_PHYSICAL_GPU_HANDLE handle, NV_U32 display_mask, NV_I2C_SPEED speed)
+{
+    this->handle        = handle;
+    this->is_ddc_port   = 1;
+    this->display_mask  = display_mask;
+    this->speed         = speed;
+}
+
+NV_PHYSICAL_GPU_HANDLE i2c_smbus_nvapi::GetHandle()
+{
+    return(handle);
 }
 
 s32 i2c_smbus_nvapi::i2c_smbus_xfer(u8 addr, char read_write, u8 command, int mode, i2c_smbus_data* data)
@@ -34,13 +56,14 @@ s32 i2c_smbus_nvapi::i2c_smbus_xfer(u8 addr, char read_write, u8 command, int mo
 	i2c_data.size = 0;
 
     // Always use GPU port 1 - this is where RGB controllers are attached
-	i2c_data.is_ddc_port = 0;
+    i2c_data.display_mask = display_mask;
+	i2c_data.is_ddc_port = is_ddc_port;
     i2c_data.port_id = 1;
 	i2c_data.is_port_id_set = 1;
 
-    // Use default speed
+    // Use default speed unless this bus was created with a specific one
 	i2c_data.i2c_speed = 0xFFFF;
-	i2c_data.i2c_speed_khz = NV_I2C_SPEED::NVAPI_I2C_SPEED_DEFAULT;
+	i2c_data.i2c_speed_khz = speed;
 
     // Load device address
     i2c_data.i2c_dev_address = (addr << 1);
@@ -135,13 +158,14 @@ s32 i2c_smbus_nvapi::i2c_xfer(u8 addr, char read_write, int* size, u8* data)
 	i2c_data.size = *size;
 
     // Always use GPU port 1 - this is where RGB controllers are attached
-	i2c_data.is_ddc_port = 0;
+    i2c_data.display_mask = display_mask;
+	i2c_data.is_ddc_port = is_ddc_port;
     i2c_data.port_id = 1;
 	i2c_data.is_port_id_set = 1;
 
-    // Use default speed
+    // Use default speed unless this bus was created with a specific one
 	i2c_data.i2c_speed = 0xFFFF;
-	i2c_data.i2c_speed_khz = NV_I2C_SPEED::NVAPI_I2C_SPEED_DEFAULT;
+	i2c_data.i2c_speed_khz = speed;
 
     // Load device address
     i2c_data.i2c_dev_address = (addr << 1);
